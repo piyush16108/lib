@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Srimad Bhagavatam - Hindi</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; }
+        .container { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1, h2 { color: #d35400; text-align: center; }
+        .hidden { display: none; }
+        .section { margin-bottom: 20px; }
+        button { background-color: #d35400; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 4px; margin-top: 10px; }
+        button:hover { background-color: #e67e22; }
+        input[type="number"] { padding: 8px; margin: 5px 0; width: 100px; }
+        
+        /* Verse Display Styling */
+        .verse-card { border-bottom: 1px solid #eee; padding: 20px 0; }
+        .sanskrit { font-size: 1.2em; font-weight: bold; color: #c0392b; text-align: center; margin-bottom: 15px; }
+        .translation { font-weight: bold; margin-bottom: 10px; }
+        .commentary { text-align: justify; }
+        .verse-title { font-size: 0.9em; color: #7f8c8d; text-align: right; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Srimad Bhagavatam</h1>
+
+    <div id="step-1" class="section">
+        <h2>Select a Canto</h2>
+        <select id="canto-select" style="padding: 10px; width: 100%; font-size: 16px;">
+            <option value="">-- Choose Canto (1 to 12) --</option>
+            <option value="1">Canto 1</option>
+            <option value="2">Canto 2</option>
+            <option value="3">Canto 3</option>
+            <option value="4">Canto 4</option>
+            <option value="5">Canto 5</option>
+            <option value="6">Canto 6</option>
+            <option value="7">Canto 7</option>
+            <option value="8">Canto 8</option>
+            <option value="9">Canto 9</option>
+            <option value="10">Canto 10</option>
+            <option value="11">Canto 11</option>
+            <option value="12">Canto 12</option>
+        </select>
+        <button onclick="goToStep2()">Next</button>
+    </div>
+
+    <div id="step-2" class="section hidden">
+        <h2>Select Display Option</h2>
+        <label>
+            <input type="radio" name="displayOption" value="specific" checked onchange="toggleInputs()"> 
+            1. Specific Verse (Enter Chapter & Verse)
+        </label><br>
+        <label>
+            <input type="radio" name="displayOption" value="chapter" onchange="toggleInputs()"> 
+            2. Entire Chapter (Enter Chapter only)
+        </label><br><br>
+
+        <div id="inputs">
+            <label>Chapter: <input type="number" id="chapter-input" min="1"></label><br>
+            <label id="verse-label">Verse: <input type="number" id="verse-input" min="1"></label>
+        </div>
+        
+        <button onclick="goBackToStep1()">Back</button>
+        <button onclick="fetchAndDisplay()">Fetch Verses</button>
+    </div>
+
+    <div id="loading" class="section hidden">Loading data...</div>
+    
+    <div id="results" class="section hidden">
+        <button onclick="goBackToStep2()">Search Again</button>
+        <div id="content-display"></div>
+    </div>
+</div>
+
+<script>
+    let currentCanto = null;
+    let cantoData = [];
+
+    function goToStep2() {
+        const select = document.getElementById('canto-select');
+        if (!select.value) {
+            alert("Please select a Canto first.");
+            return;
+        }
+        currentCanto = select.value;
+        document.getElementById('step-1').classList.add('hidden');
+        document.getElementById('step-2').classList.remove('hidden');
+    }
+
+    function toggleInputs() {
+        const option = document.querySelector('input[name="displayOption"]:checked').value;
+        const verseLabel = document.getElementById('verse-label');
+        if (option === 'chapter') {
+            verseLabel.style.display = 'none';
+        } else {
+            verseLabel.style.display = 'inline';
+        }
+    }
+
+    function goBackToStep1() {
+        document.getElementById('step-2').classList.add('hidden');
+        document.getElementById('step-1').classList.remove('hidden');
+    }
+
+    function goBackToStep2() {
+        document.getElementById('results').classList.add('hidden');
+        document.getElementById('step-2').classList.remove('hidden');
+    }
+
+    async function fetchAndDisplay() {
+        const chapterInput = document.getElementById('chapter-input').value;
+        const verseInput = document.getElementById('verse-input').value;
+        const option = document.querySelector('input[name="displayOption"]:checked').value;
+
+        if (!chapterInput) {
+            alert("Please enter a chapter number.");
+            return;
+        }
+        if (option === 'specific' && !verseInput) {
+            alert("Please enter a verse number.");
+            return;
+        }
+
+        document.getElementById('step-2').classList.add('hidden');
+        document.getElementById('loading').classList.remove('hidden');
+
+        try {
+            // Load the specific JSON file for the selected Canto
+            const response = await fetch(`canto_${currentCanto}.json`);
+            if (!response.ok) throw new Error("Could not load canto data.");
+            cantoData = await response.json();
+
+            // Filter the data based on user input
+            let filteredVerses = cantoData.filter(item => {
+                const verseObj = item.verse || {};
+                const isCorrectChapter = verseObj.chapter == chapterInput;
+                
+                if (option === 'chapter') {
+                    return isCorrectChapter;
+                } else {
+                    // Check if the target verse is in the 'verses' array
+                    const versesArray = verseObj.verses || [];
+                    const isCorrectVerse = versesArray.includes(parseInt(verseInput));
+                    return isCorrectChapter && isCorrectVerse;
+                }
+            });
+
+            displayResults(filteredVerses);
+
+        } catch (error) {
+            console.error(error);
+            alert("Error loading data. Make sure you are running a local server or viewing this on GitHub Pages.");
+            goBackToStep2();
+        } finally {
+            document.getElementById('loading').classList.add('hidden');
+        }
+    }
+
+    function displayResults(verses) {
+        const displayDiv = document.getElementById('content-display');
+        displayDiv.innerHTML = ''; // Clear previous results
+
+        if (verses.length === 0) {
+            displayDiv.innerHTML = '<h3>No verses found for your selection.</h3>';
+        } else {
+            verses.forEach(item => {
+                const v = item.verse || {};
+                const sanskritText = (v.sanskrit || []).join('<br>');
+                const translation = v.translation || '';
+                const commentary = v.commentary || '';
+                const title = item.title || `Canto ${v.canto}, Chapter ${v.chapter}`;
+
+                const cardHtml = `
+                    <div class="verse-card">
+                        <div class="verse-title">${title}</div>
+                        ${sanskritText ? `<div class="sanskrit">${sanskritText}</div>` : ''}
+                        ${translation ? `<div class="translation">अनुवाद: ${translation}</div>` : ''}
+                        ${commentary ? `<div class="commentary">तात्पर्य: ${commentary}</div>` : ''}
+                    </div>
+                `;
+                displayDiv.innerHTML += cardHtml;
+            });
+        }
+        
+        document.getElementById('results').classList.remove('hidden');
+    }
+</script>
+
+</body>
+</html>
